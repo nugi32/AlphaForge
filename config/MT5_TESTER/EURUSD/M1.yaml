@@ -1,0 +1,30 @@
+# EURUSD - biaya per instrumen. pip_value 0.0001, spread_pips 0.1 (EURUSD 5 digit: 1 pip = 10 point). [M1 copy of H1: adjust fixed_spread_points if the typical M1 spread differs]
+# Konversi ke skema proyek: fixed_spread_points = spread_pips * pip_value / point = 0.1 * 0.0001 / 0.00001 = 1 [M1 copy of H1: adjust fixed_spread_points if the typical M1 spread differs]
+# Nilai swap/komisi/slippage di bawah adalah CONTOH - ambil angka aslinya dari Market Watch -> Specification di MT5. [M1 copy of H1: adjust fixed_spread_points if the typical M1 spread differs]
+costs:
+  point: 0.00001
+  digits: 5
+  contract_size: 100000
+  fixed_spread_points: 1
+  slippage_points: 1
+  commission_per_lot_per_side: 3.5
+  swap_long_per_lot: -8.3
+  swap_short_per_lot: 3.1
+  swap_rollover_hour: 0
+  swap_triple_weekday: 2
+
+engine:
+  fidelity: open_prices_only
+  initial_deposit: 10000.0
+  sizing_mode: fixed_lots
+  fixed_lots: 0.1
+  lot_step: 0.01
+  lot_min: 0.01
+  lot_max: 100.0
+  max_open_positions: 1
+  cost_multiplier: 1.0
+  no_weekend_hold: true
+
+backtest:
+  segments: [train, val]
+  account_currency: USD

@@ -1,0 +1,30 @@
+# XAGUSD - biaya per instrumen. pip_value 0.01, spread_pips 2.5 (perak 3 digit: 1 pip = 10 point).
+# Konversi ke skema proyek: fixed_spread_points = spread_pips * pip_value / point = 2.5 * 0.01 / 0.001 = 25
+# Nilai swap/komisi/slippage di bawah adalah CONTOH - ambil angka aslinya dari Market Watch -> Specification di MT5.
+costs:
+  point: 0.001
+  digits: 3
+  contract_size: 5000
+  fixed_spread_points: 25
+  slippage_points: 5
+  commission_per_lot_per_side: 0.0
+  swap_long_per_lot: -12.0
+  swap_short_per_lot: 4.0
+  swap_rollover_hour: 0
+  swap_triple_weekday: 2
+
+engine:
+  fidelity: open_prices_only
+  initial_deposit: 10000.0
+  sizing_mode: fixed_lots
+  fixed_lots: 0.05
+  lot_step: 0.01
+  lot_min: 0.01
+  lot_max: 100.0
+  max_open_positions: 1
+  cost_multiplier: 1.0
+  no_weekend_hold: true
+
+backtest:
+  segments: [train, val]
+  account_currency: USD
