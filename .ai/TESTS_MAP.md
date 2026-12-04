@@ -19,13 +19,13 @@ Direct imports only (a test can exercise a module indirectly through `pipeline`)
 - `codegen.recipes`: test_codegen_m10.py, test_mql5_loader.py
 - `codegen.render`: test_codegen_m10.py
 - `codegen.stage`: test_codegen_m10.py
-- `config`: test_atoms.py, test_backtest_chart.py, test_backtest_m9.py, test_candidates.py, test_codegen_m10.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_engine_m9.py, test_engine_vs_labels.py, test_exits.py, test_features.py, test_filters.py, test_labels.py, test_mql5_loader.py, test_mt5_tester_configs.py, test_null.py, test_pause_resume.py, test_pipeline_and_splits.py, test_progress_and_warn.py, test_qa.py, test_resources.py, test_synth_and_loader.py, test_validation_m8.py
-- `discovery.candidates`: test_candidates.py, test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py, test_resources.py
+- `config`: test_atoms.py, test_backtest_chart.py, test_backtest_m9.py, test_candidates.py, test_codegen_m10.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_engine_m9.py, test_engine_vs_labels.py, test_exits.py, test_features.py, test_filters.py, test_labels.py, test_mql5_loader.py, test_mt5_tester_configs.py, test_null.py, test_pause_resume.py, test_pipeline_and_splits.py, test_progress_and_warn.py, test_qa.py, test_resources.py, test_softfilter.py, test_synth_and_loader.py, test_validation_m8.py
+- `discovery.candidates`: test_candidates.py, test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py, test_resources.py, test_softfilter.py
 - `discovery.deep`: test_deep_m11.py
 - `discovery.episodes`: test_candidates.py, test_deep_m11.py, test_discovery.py, test_filters.py
-- `discovery.exits`: test_exits.py, test_progress_and_warn.py
-- `discovery.filters`: test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py
-- `discovery.pairs`: test_candidates.py, test_deep_m11.py, test_discovery.py, test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py, test_validation_m8.py
+- `discovery.exits`: test_exits.py, test_progress_and_warn.py, test_softfilter.py
+- `discovery.filters`: test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py, test_softfilter.py
+- `discovery.pairs`: test_candidates.py, test_deep_m11.py, test_discovery.py, test_exits.py, test_filters.py, test_null.py, test_progress_and_warn.py, test_softfilter.py, test_validation_m8.py
 - `discovery.trees`: test_deep_m11.py, test_resources.py
 - `eda.univariate`: test_discovery.py, test_eda.py
 - `features.cluster`: test_atoms.py, test_candidates.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_features.py
@@ -50,15 +50,18 @@ Direct imports only (a test can exercise a module indirectly through `pipeline`)
 - `mt5_backtest.metrics`: test_backtest_m9.py
 - `mt5_backtest.plots`: test_backtest_chart.py
 - `nulltest`: test_null.py
-- `nulltest.null`: test_deep_m11.py, test_null.py, test_pause_resume.py, test_progress_and_warn.py
-- `pipeline`: test_atoms.py, test_candidates.py, test_codegen_m10.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_empty_run.py, test_exits.py, test_filters.py, test_mql5_loader.py, test_null.py, test_pause_resume.py, test_pipeline_and_splits.py, test_reporting_m12.py, test_validation_m8.py
+- `nulltest.null`: test_deep_m11.py, test_null.py, test_pause_resume.py, test_progress_and_warn.py, test_softfilter.py
+- `pipeline`: test_atoms.py, test_candidates.py, test_codegen_m10.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_empty_run.py, test_exits.py, test_filters.py, test_mql5_loader.py, test_null.py, test_pause_resume.py, test_pipeline_and_splits.py, test_reporting_m12.py, test_softfilter.py, test_validation_m8.py
 - `qa.ingest_qa`: test_mql5_loader.py, test_qa.py
 - `reporting`: test_reporting_m12.py
-- `reporting.run_summary`: test_empty_run.py
+- `reporting.run_summary`: test_empty_run.py, test_softfilter.py
+- `reporting.soft_warnings`: test_softfilter.py
 - `rules`: test_backtest_chart.py, test_backtest_m9.py, test_codegen_m10.py, test_reporting_m12.py, test_validation_m8.py
+- `softfilter`: test_softfilter.py
 - `splits`: test_atoms.py, test_candidates.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_null.py, test_pipeline_and_splits.py, test_validation_m8.py
 - `synth.generator`: test_atoms.py, test_candidates.py, test_codegen_m10.py, test_deep_m11.py, test_discovery.py, test_eda.py, test_engine_vs_labels.py, test_exits.py, test_features.py, test_filters.py, test_labels.py, test_null.py, test_pipeline_and_splits.py, test_qa.py, test_synth_and_loader.py, test_validation_m8.py
 - `utils`: test_progress_and_warn.py
+- `utils.cli`: test_softfilter.py
 - `utils.jobqueue`: test_pause_resume.py, test_resources.py
 - `utils.memory`: test_pause_resume.py, test_resources.py
 - `utils.pause`: test_pause_resume.py
@@ -72,7 +75,7 @@ Direct imports only (a test can exercise a module indirectly through `pipeline`)
 
 ## Modules with NO direct test import (covered indirectly, if at all)
 
-`atoms`, `checkpoint`, `checkpoint.control`, `checkpoint.fingerprint`, `checkpoint.lock`, `checkpoint.session`, `checkpoint.store`, `discovery`, `discovery.report`, `eda`, `features`, `ingestion`, `ingestion.economic_calendar`, `known_at`, `known_at.tagging`, `labels`, `mql5_loader.integration`, `mt5_backtest`, `qa`, `synth`, `utils.cli`, `utils.run_dir`
+`atoms`, `checkpoint`, `checkpoint.control`, `checkpoint.fingerprint`, `checkpoint.lock`, `checkpoint.session`, `checkpoint.store`, `discovery`, `discovery.report`, `eda`, `features`, `ingestion`, `ingestion.economic_calendar`, `known_at`, `known_at.tagging`, `labels`, `mql5_loader.integration`, `mt5_backtest`, `qa`, `synth`, `utils.run_dir`
 
 ## Test file -> modules
 
@@ -101,5 +104,6 @@ Direct imports only (a test can exercise a module indirectly through `pipeline`)
 - `test_qa.py`: config, qa.ingest_qa, synth.generator
 - `test_reporting_m12.py`: pipeline, reporting, rules
 - `test_resources.py`: config, discovery.candidates, discovery.trees, utils.jobqueue, utils.memory
+- `test_softfilter.py`: config, discovery.candidates, discovery.exits, discovery.filters, discovery.pairs, nulltest.null, pipeline, reporting.run_summary, reporting.soft_warnings, softfilter, utils.cli
 - `test_synth_and_loader.py`: config, ingestion.loader, synth.generator
 - `test_validation_m8.py`: atoms.atoms, config, discovery.pairs, labels.builder, pipeline, rules, splits, synth.generator, validation, validation.demo, validation.freeze, validation.gates, validation.holdout, validation.walkforward

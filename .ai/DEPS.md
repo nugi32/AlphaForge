@@ -12,6 +12,7 @@
 - `labels.builder` <- 10 modules
 - `discovery.pairs` <- 8 modules
 - `rules` <- 8 modules
+- `softfilter` <- 8 modules
 - `config` <- 7 modules
 - `features.registry` <- 7 modules
 - `codegen` <- 6 modules
@@ -21,7 +22,6 @@
 - `utils.pause` <- 5 modules
 - `mql5_loader.schema` <- 4 modules
 - `mt5_backtest.backtest` <- 4 modules
-- `mt5_backtest.engine` <- 4 modules
 
 ## Per module
 
@@ -85,11 +85,11 @@
 - used by: pipeline
 - scripts: check_parity, gen_ea
 ### `config`
-- uses: mt5_backtest.plots, utils.memory
+- uses: mt5_backtest.plots, softfilter, utils.memory
 - used by: codegen.stage, mql5_loader.features, mql5_loader.runner, pipeline, utils.cli, utils.jobqueue, validation.walkforward
-- scripts: check_parity, g11_demo, run_backtest, run_pipeline_queue
+- scripts: check_parity, g11_demo, run_backtest, run_mql5_pipeline, run_pipeline_queue
 ### `discovery.candidates`
-- uses: atoms.atoms, discovery.deep, discovery.episodes, discovery.pairs, discovery.trees, eda.univariate, labels.builder, utils.memory
+- uses: atoms.atoms, discovery.deep, discovery.episodes, discovery.pairs, discovery.trees, eda.univariate, labels.builder, softfilter, utils.memory
 - used by: discovery.filters, nulltest.null, pipeline
 ### `discovery.deep`
 - uses: atoms.atoms, discovery.pairs, labels.builder, utils.memory
@@ -98,10 +98,10 @@
 - uses: eda.univariate
 - used by: discovery.candidates, discovery.filters, validation.gates
 ### `discovery.exits`
-- uses: discovery.filters, mt5_backtest.engine
+- uses: discovery.filters, mt5_backtest.engine, softfilter
 - used by: pipeline
 ### `discovery.filters`
-- uses: atoms.atoms, discovery.candidates, discovery.deep, discovery.episodes, discovery.pairs, eda.univariate, labels.builder, splits, utils.memory
+- uses: atoms.atoms, discovery.candidates, discovery.deep, discovery.episodes, discovery.pairs, eda.univariate, labels.builder, softfilter, splits, utils.memory
 - used by: discovery.exits, nulltest.null, pipeline
 ### `discovery.pairs`
 - uses: atoms.atoms, labels.builder, utils, utils.memory, utils.progress
@@ -189,10 +189,10 @@
 - uses: -
 - used by: config, mt5_backtest.backtest
 ### `nulltest.null`
-- uses: atoms.atoms, discovery.candidates, discovery.deep, discovery.filters, discovery.pairs, discovery.trees, splits, utils.memory, utils.pause
+- uses: atoms.atoms, discovery.candidates, discovery.deep, discovery.filters, discovery.pairs, discovery.trees, softfilter, splits, utils.memory, utils.pause
 - used by: pipeline
 ### `pipeline`
-- uses: atoms.atoms, codegen.stage, config, discovery.candidates, discovery.deep, discovery.exits, discovery.filters, discovery.pairs, discovery.report, discovery.trees, eda.univariate, features.cluster, features.leakcheck, features.table, ingestion.loader, labels.builder, mql5_loader.coverage, mql5_loader.integration, mt5_backtest.backtest, nulltest.null, qa.ingest_qa, reporting, rules, splits, utils, utils.pause, utils.progress, validation, validation.freeze, validation.gates, validation.holdout
+- uses: atoms.atoms, codegen.stage, config, discovery.candidates, discovery.deep, discovery.exits, discovery.filters, discovery.pairs, discovery.report, discovery.trees, eda.univariate, features.cluster, features.leakcheck, features.table, ingestion.loader, labels.builder, mql5_loader.coverage, mql5_loader.integration, mt5_backtest.backtest, nulltest.null, qa.ingest_qa, reporting, rules, softfilter, splits, utils, utils.pause, utils.progress, validation, validation.freeze, validation.gates, validation.holdout
 - used by: mql5_loader.runner, utils.jobqueue, validation.walkforward
 - scripts: check_parity, g11_demo, open_holdout, run_backtest, run_stages_0_10, run_stages_0_11, run_stages_0_13, run_stages_0_2, run_stages_0_3, run_stages_0_4, run_stages_0_5, run_stages_0_6, run_stages_0_7, run_stages_0_8, run_stages_0_9
 ### `qa.ingest_qa`
@@ -202,12 +202,19 @@
 - uses: reporting.run_summary
 - used by: pipeline
 ### `reporting.run_summary`
-- uses: validation.gates
+- uses: reporting.soft_warnings, validation.gates
 - used by: reporting
+### `reporting.soft_warnings`
+- uses: -
+- used by: reporting.run_summary
 ### `rules`
 - uses: mt5_backtest.engine
 - used by: codegen.parity, codegen.plan, codegen.stage, mt5_backtest.backtest, pipeline, validation.freeze, validation.gates, validation.holdout
 - scripts: check_parity, g11_demo, gen_ea
+### `softfilter`
+- uses: -
+- used by: config, discovery.candidates, discovery.exits, discovery.filters, nulltest.null, pipeline, utils.cli, validation.freeze
+- scripts: run_mql5_pipeline, run_pipeline_queue
 ### `splits`
 - uses: -
 - used by: discovery.filters, eda.univariate, nulltest.null, pipeline, validation.walkforward
@@ -219,7 +226,7 @@
 - uses: -
 - used by: discovery.pairs, pipeline
 ### `utils.cli`
-- uses: config, utils.memory, utils.progress
+- uses: config, softfilter, utils.memory, utils.progress
 - used by: -
 - scripts: gen_ea, open_holdout, run_backtest, run_stages_0_10, run_stages_0_11, run_stages_0_13, run_stages_0_2, run_stages_0_3, run_stages_0_4, run_stages_0_5, run_stages_0_6, run_stages_0_7, run_stages_0_8, run_stages_0_9, run_walkforward
 ### `utils.jobqueue`
@@ -249,7 +256,7 @@
 - used by: -
 - scripts: g11_demo
 ### `validation.freeze`
-- uses: atoms.atoms, rules
+- uses: atoms.atoms, rules, softfilter
 - used by: pipeline, validation.walkforward
 ### `validation.gates`
 - uses: atoms.atoms, discovery.episodes, discovery.pairs, eda.univariate, labels.builder, mt5_backtest.backtest, rules

@@ -15,6 +15,7 @@ After locating: `Grep` the symbol in `.ai/symbols/<package>.md`, then `Read` tha
 | Pair screen (depth 2), episodes | `discovery/pairs.py`, `discovery/episodes.py` | `discovery/report.py` | `test_discovery.py` | `05_discovery` |
 | Depth 3-4, trees (Engine A/B) | `discovery/deep.py`, `discovery/trees.py` | `nulltest/null.py` (replicates run these too) | `test_deep_m11.py` | `05b_deep`, `09_null` (+ `SEARCH_VERSION`) |
 | Candidate statistics, lift, dedup | `discovery/candidates.py` | | `test_candidates.py` | `06_candidates` |
+| Soft filter mode (`--soft-filters`: warn instead of drop after the search) | `softfilter.py` | `discovery/candidates.py`, `filters.py`, `exits.py`, `validation/freeze.py`, `pipeline.py` (stage 10/11), `reporting/soft_warnings.py`, `utils/cli.py` | `test_softfilter.py` | `softfilters` section is added to the fingerprint only while enabled |
 | Filters F2/F4/F6/F7/F8 | `discovery/filters.py` (491 LOC) | | `test_filters.py` | `07_filters` |
 | Exit selection | `discovery/exits.py` | | `test_exits.py` | `08_exits` |
 | Null test | `nulltest/null.py` | `SEARCH_VERSION`, `null_base_fingerprint` | `test_null.py` | `09_null` (+ `SEARCH_VERSION`) |

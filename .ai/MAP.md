@@ -5,12 +5,13 @@
 One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for the symbols of ONE package.
 
 
-## edge_research/  (1134 LOC)
+## edge_research/  (1318 LOC)
 
 - `edge_research/__init__.py` 4 - Edge research v2: outcome-first search for trading rules from MT5 indicator exports.
-- `edge_research/config.py` 109 - V2 configuration loading: one YAML file, deep-merged over config/default.yaml.
-- `edge_research/pipeline.py` 839 - Stages 0-2 runner with per-stage fingerprints (resume = skip a stage whose fingerprint and outputs ...
+- `edge_research/config.py` 111 - V2 configuration loading: one YAML file, deep-merged over config/default.yaml.
+- `edge_research/pipeline.py` 860 - Stages 0-2 runner with per-stage fingerprints (resume = skip a stage whose fingerprint and outputs ...
 - `edge_research/rules.py` 133 - Canonical rule file (JSON): the single description of a frozen rule that the backtest, the validati...
+- `edge_research/softfilter.py` 161 - Soft filter mode (NOTES D-067): after the pattern search, a rule that fails a filter or a gate is K...
 - `edge_research/splits.py` 49 - Chronological train / validation / holdout split with embargo (spec 4.2). No shuffling, ever.
 
 ## edge_research/atoms/  (257 LOC)
@@ -40,13 +41,13 @@ One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for t
 - `edge_research/codegen/render.py` 341 - ``EAPlan`` -> MQL5 source (design 16.2 - 16.5, 16.8). The text is laid out from the plan only; ther...
 - `edge_research/codegen/stage.py` 81 - Stage 12 (M10): MQL5 files for the rules ACCEPTED by stage 10, plus the refusal list and the review...
 
-## edge_research/discovery/  (2141 LOC)
+## edge_research/discovery/  (2172 LOC)
 
-- `edge_research/discovery/candidates.py` 346 - Stage 6 (M5): exact statistics on the survivors of the coarse screen, lift over parents, minimum ep...
+- `edge_research/discovery/candidates.py` 368 - Stage 6 (M5): exact statistics on the survivors of the coarse screen, lift over parents, minimum ep...
 - `edge_research/discovery/deep.py` 264 - Engine A, depth 3-4 (spec 10.2 step 6): Apriori-style extension of surviving pairs, and the shared ...
 - `edge_research/discovery/episodes.py` 140 - Episodes and effective n (spec 10.4).
-- `edge_research/discovery/exits.py` 138 - Stage 8 (M6): exit selection on the smoothed exit surface of each filtered candidate (spec 12) and ...
-- `edge_research/discovery/filters.py` 491 - Stage 7 (M5b): candidate filters F2 (time stability), F7 (cost stress), F4 (threshold plateau), F6 ...
+- `edge_research/discovery/exits.py` 141 - Stage 8 (M6): exit selection on the smoothed exit surface of each filtered candidate (spec 12) and ...
+- `edge_research/discovery/filters.py` 497 - Stage 7 (M5b): candidate filters F2 (time stability), F7 (cost stress), F4 (threshold plateau), F6 ...
 - `edge_research/discovery/pairs.py` 238 - Engine A, depth 2 (spec 10.2): statistics of ALL atom pairs through matrix products, then a coarse ...
 - `edge_research/discovery/report.py` 196 - Writers for the coarse-screen output (Stage 5, step 1).
 - `edge_research/discovery/trees.py` 327 - Engine B (spec 10.3): shallow regression trees as an INDEPENDENT rule-induction engine, feeding the...
@@ -97,36 +98,37 @@ One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for t
 - `edge_research/mt5_backtest/metrics.py` 133 - Summary metrics (design 15.8): Strategy-Tester style, R based, structure, time tables, costs, path ...
 - `edge_research/mt5_backtest/plots.py` 126 - Equity / balance chart (PNG) of a finished backtest.
 
-## edge_research/nulltest/  (324 LOC)
+## edge_research/nulltest/  (326 LOC)
 
-- `edge_research/nulltest/null.py` 323 - Stage 9 (M7): null test over the WHOLE search (spec 13).
+- `edge_research/nulltest/null.py` 325 - Stage 9 (M7): null test over the WHOLE search (spec 13).
 
 ## edge_research/qa/  (222 LOC)
 
 - `edge_research/qa/ingest_qa.py` 221 - Stage 0: data QA on the table returned by the (unchanged) loader.
 
-## edge_research/reporting/  (388 LOC)
+## edge_research/reporting/  (483 LOC)
 
 - `edge_research/reporting/__init__.py` 6 - M12 reporting layer (stage 13): run-level views of what the pipeline produced.
-- `edge_research/reporting/run_summary.py` 382 - Stage 13 (M12): RUN_SUMMARY.md, per-rule reports and the gate log of a finished run.
+- `edge_research/reporting/run_summary.py` 396 - Stage 13 (M12): RUN_SUMMARY.md, per-rule reports and the gate log of a finished run.
+- `edge_research/reporting/soft_warnings.py` 81 - Soft filter mode (NOTES D-067): the warning summary of a run, as a pure view over the stage outputs...
 
 ## edge_research/synth/  (187 LOC)
 
 - `edge_research/synth/generator.py` 186 - M0: synthetic MT5-style bar data with an optional PLANTED edge.
 
-## edge_research/utils/  (1454 LOC)
+## edge_research/utils/  (1471 LOC)
 
-- `edge_research/utils/cli.py` 61 - Shared CLI helpers: load the config, install the memory guard, expose the RAM flags.
+- `edge_research/utils/cli.py` 78 - Shared CLI helpers: load the config, install the memory guard, expose the RAM flags.
 - `edge_research/utils/jobqueue.py` 384 - Sequential, memory-bounded job queue.
 - `edge_research/utils/memory.py` 452 - Memory watchdog + release helpers (Linux, macOS and Windows).
 - `edge_research/utils/pause.py` 152 - Cooperative pause for long runs: a sentinel file checked at safe checkpoints.
 - `edge_research/utils/progress.py` 228 - One live percent progress bar for a pipeline run (stages + sub-stage work).
 - `edge_research/utils/run_dir.py` 176 - Per-invocation run directories, so several pipeline processes can run side by
 
-## edge_research/validation/  (814 LOC)
+## edge_research/validation/  (817 LOC)
 
 - `edge_research/validation/demo.py` 102 - G11 (demo forward): the OFFLINE half of the gate. The demo run itself needs a live demo account by ...
-- `edge_research/validation/freeze.py` 69 - Freeze the representatives of Stage 8 into canonical rules (design 14.1 step 1).
+- `edge_research/validation/freeze.py` 72 - Freeze the representatives of Stage 8 into canonical rules (design 14.1 step 1).
 - `edge_research/validation/gates.py` 246 - Stage 10 gates G1-G8 on the validation segment (design 14.1, 14.2, 14.5).
 - `edge_research/validation/holdout.py` 149 - Holdout protocol (design 14.4).
 - `edge_research/validation/walkforward.py` 247 - Outer walk-forward (design 14.3): the WHOLE procedure (stages 0-8) on rolling windows, evaluated on...
@@ -143,8 +145,8 @@ One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for t
 - `scripts/make_synth.py` 36 - Create a synthetic exporter-style CSV (and spread CSV) for pipeline tests. Example:
 - `scripts/open_holdout.py` 34 - Open the holdout ONCE for the rules that passed stage 10 (G1-G8). The access is logged in manifest....
 - `scripts/run_backtest.py` 46 - Backtest the frozen rules of a canonical rule file on a finished run (train / val / all; the holdou...
-- `scripts/run_mql5_pipeline.py` 132 - Run the pipeline on ONE CSV written by mql5/dataExporter.mq5 (no separate spread file). Examples:
-- `scripts/run_pipeline_queue.py` 178 - Run the pipeline as a SEQUENTIAL, memory-bounded job queue (recommended for machines with limited R...
+- `scripts/run_mql5_pipeline.py` 137 - Run the pipeline on ONE CSV written by mql5/dataExporter.mq5 (no separate spread file). Examples:
+- `scripts/run_pipeline_queue.py` 182 - Run the pipeline as a SEQUENTIAL, memory-bounded job queue (recommended for machines with limited R...
 - `scripts/run_stages_0_10.py` 35 - Run stages 0-10 (everything up to the frozen-rule validation on the validation segment; the holdout...
 - `scripts/run_stages_0_11.py` 34 - Run stages 0-11 (stage 11 = engine backtest of the rules accepted by stage 10 on train and validati...
 - `scripts/run_stages_0_13.py` 34 - Run stages 0-13, the full pipeline including the MQL5 EAs (stage 12) and the reporting layer (stage...
@@ -162,7 +164,7 @@ One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for t
 
 - `tools/ai_index.py` 394 - Regenerate the AI navigation layer in `.ai/` (static analysis only, stdlib only).
 
-## tests/  (27 files; see TESTS_MAP.md for module -> test)
+## tests/  (28 files; see TESTS_MAP.md for module -> test)
 
 - `tests/conftest.py` 5 - 
 - `tests/test_atoms.py` 187 - 
@@ -189,6 +191,7 @@ One line per file: `path  LOC  - purpose`. Open `.ai/symbols/<package>.md` for t
 - `tests/test_qa.py` 62 - 
 - `tests/test_reporting_m12.py` 168 - M12: stage 13 reporting layer (``reporting/run_summary.py``, ``pipeline.run_stage_13``).
 - `tests/test_resources.py` 149 - Memory discipline: byte-bounded mask cache, bit-packed tree engine, sequential job queue, resources...
+- `tests/test_softfilter.py` 249 - Soft filter mode (NOTES D-067): after the pattern search a rule that fails a filter or gate is KEPT...
 - `tests/test_synth_and_loader.py` 59 - 
 - `tests/test_validation_m8.py` 779 - M8: frozen rules, validation gates G1-G8 (pure logic with hand values + engine integration), holdou...
 

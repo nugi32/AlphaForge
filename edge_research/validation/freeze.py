@@ -16,7 +16,7 @@ from edge_research.rules import FrozenRule
 
 META_COLS = ["cand_id", "fcluster", "f_cluster_size", "rank_score", "plateau_score", "mono_score", "best_family", "best_t", "best_mean", "chosen_family", "chosen_mean",
              "chosen_smooth", "chosen_t", "chosen_n_episodes", "baseline_T", "improvement_over_T", "f3_positive", "f3_cells", "reason", "f8_simplified", "f8_dropped", "f8_val_mean",
-             "warn", "warn_f2", "warn_f7", "warn_f4", "warn_f3", "warn_reasons"]
+             "warn", "warn_f2", "warn_f7", "warn_f4", "warn_f3", "warn_reasons", "warn_s6", "warn_s6_reasons"]
 
 
 def rule_id_of(cand_id: int) -> str:
@@ -32,6 +32,9 @@ def freeze_rules(chosen: pd.DataFrame, aset: AtomSet, cfg: Dict[str, Any], max_r
         return []
     sel = chosen[chosen["is_representative"].astype(bool) & chosen["frozen_ok"].astype(bool)]
     sel = sel.sort_values(["plateau_score", "rank_score", "cand_id"], ascending=[False, False, True], kind="stable")
+    from edge_research.softfilter import soft_enabled
+    if soft_enabled(cfg) and "warn" in sel.columns:                  # soft mode (D-067): warned rules must not crowd clean ones out of the max_rules cap
+        sel = sel.assign(_warned=sel["warn"].astype(bool)).sort_values("_warned", kind="stable").drop(columns="_warned")
     if max_rules is not None:
         sel = sel.head(int(max_rules))
     flags = None

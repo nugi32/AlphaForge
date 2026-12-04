@@ -484,6 +484,30 @@ Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the
 - L135-141 test_null_batch_jobs_split_the_replicates_and_share_the_run_folder
 - L144-148 test_job_serialises_and_rejects_unknown_keys
 
+## `tests/test_softfilter.py`  (249 LOC)  Soft filter mode (NOTES D-067): after the pattern search a rule that fails a filter or gate is KEPT...
+
+- L21-26 _soft
+- L30-33 test_soft_mode_is_off_by_default_and_overrides_switch_it_on
+- L36-47 test_soft_section_rejects_typos_and_bad_caps
+- L50-56 test_cli_flag_maps_to_overrides
+- L59-67 test_fingerprints_are_unchanged_while_soft_mode_is_off
+- L70-75 test_strict_cfg_only_turns_the_stage6_keep_off
+- L79-80 _ev
+- L83-91 test_stage6_fields_name_the_first_failed_check
+- L94-99 test_best_family_for_failed_prefers_episodes_then_t
+- L102-108 test_prune_failed_rows_keeps_clean_rows_and_the_best_failed
+- L111-118 test_merge_stage6_warnings_extends_the_common_columns
+- L121-129 _gate_table
+- L132-143 test_annotate_gate_warnings_never_relaxes_the_strict_columns
+- L148-152 world
+- L155-156 _keys
+- L159-172 test_stage6_soft_keeps_failing_candidates_and_never_changes_the_clean_ones
+- L175-182 test_stage6_soft_cap_is_reported_and_keeps_all_clean_rules
+- L185-207 test_stage7_and_8_carry_the_stage6_warnings
+- L210-216 test_null_search_statistic_ignores_soft_mode
+- L220-233 _run_folder
+- L236-248 test_report_section_is_empty_for_a_strict_run_and_lists_warned_rules_for_a_soft_run
+
 ## `tests/test_synth_and_loader.py`  (59 LOC)  
 
 - L9-11 test_config_loads

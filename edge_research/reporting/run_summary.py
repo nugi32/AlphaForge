@@ -247,6 +247,10 @@ def run_summary_md(run: Path) -> str:
     L += [""] + _funnel_section(run, manifest)
     L += [""] + _null_section(run)
     L += [""] + _gates_section(run, manifest)
+    from edge_research.reporting.soft_warnings import soft_warnings_section
+    soft_sec = soft_warnings_section(run)                                  # empty for a strict run (soft filter mode, D-067)
+    if soft_sec:
+        L += [""] + soft_sec
     L += [""] + _backtest_section(run)
     L += [""] + _ea_section(run)
     L += ["", "## Open questions and pending gates",
@@ -261,6 +265,8 @@ def rule_report_md(rule_id: str, table: pd.DataFrame, bt_segments: Dict[str, Dic
     """One accepted rule on one page: definition, every gate verdict with its raw value, the stage 11 backtest numbers per segment."""
     rows = table[table["rule_id"] == rule_id]
     L = [f"# Rule {rule_id}", ""]
+    from edge_research.reporting.soft_warnings import rule_warning_lines
+    L += rule_warning_lines(rule_id, table)                              # soft filter mode (D-067): empty for a clean rule
     if rows.empty:
         L += ["This rule id is not in the stage 10 gate table (it was not frozen in this run)."]
         return "\n".join(L) + "\n"
@@ -373,6 +379,14 @@ def load_accepted(run: Path) -> List[str]:
             ids = [str(d.get("rule_id")) for d in data if isinstance(d, dict) and d.get("rule_id")]
         except (json.JSONDecodeError, KeyError):
             ids = []
+    soft_p = run / "10_validation" / "soft_backtest_rules.json"            # soft filter mode (D-067): clean accepted rules + warned rules
+    if soft_p.exists():
+        try:
+            soft_ids = [str(d.get("rule_id")) for d in json.loads(soft_p.read_text(encoding="utf-8"))["rules"] if isinstance(d, dict) and d.get("rule_id")]
+        except (json.JSONDecodeError, KeyError):
+            soft_ids = []
+        if soft_ids:
+            return soft_ids
     if ids:
         return ids
     s = _read_json(run / "10_validation" / "validation_info.json") or {}

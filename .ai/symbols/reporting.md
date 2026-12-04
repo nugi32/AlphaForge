@@ -5,7 +5,7 @@
 Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the Read tool (offset/limit) instead of the whole file. `const` = module-level UPPER_CASE assignment.
 
 
-## `edge_research/reporting/run_summary.py`  (382 LOC)  Stage 13 (M12): RUN_SUMMARY.md, per-rule reports and the gate log of a finished run.
+## `edge_research/reporting/run_summary.py`  (396 LOC)  Stage 13 (M12): RUN_SUMMARY.md, per-rule reports and the gate log of a finished run.
 
 - L25-26 def _read_json(path)
 - L29-35 def _read_csv(path)
@@ -21,7 +21,15 @@ Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the
 - L173-200 def _gates_section(run, manifest)
 - L203-220 def _backtest_section(run)
 - L223-234 def _ea_section(run)
-- L237-256 def run_summary_md(run)  The whole run on one page, from the stage outputs only (spec 19.3).
-- L260-319 def rule_report_md(rule_id, table, bt_segments, ea_info=...)  One accepted rule on one page: definition, every gate verdict with its raw valu...
-- L323-363 def write_report(run_dir, cfg)  Stage 13 entry point: write ``13_report/RUN_SUMMARY.md``, ``gate_log.csv`` and ...
-- L366-381 def load_accepted(run)  Rule ids stage 13 writes a page for: the accepted rules, or (filters.on_fail: w...
+- L237-260 def run_summary_md(run)  The whole run on one page, from the stage outputs only (spec 19.3).
+- L264-325 def rule_report_md(rule_id, table, bt_segments, ea_info=...)  One accepted rule on one page: definition, every gate verdict with its raw valu...
+- L329-369 def write_report(run_dir, cfg)  Stage 13 entry point: write ``13_report/RUN_SUMMARY.md``, ``gate_log.csv`` and ...
+- L372-395 def load_accepted(run)  Rule ids stage 13 writes a page for: the accepted rules, or (filters.on_fail: w...
+
+## `edge_research/reporting/soft_warnings.py`  (81 LOC)  Soft filter mode (NOTES D-067): the warning summary of a run, as a pure view over the stage outputs...
+
+- L16-17 def _read_json(path)
+- L20-21 def _clean(x)
+- L24-26 def is_soft_run(run)
+- L29-67 def soft_warnings_section(run, max_rows=...)  Section ``5b. Soft-filter warnings``: counts per stage and the table of warned ...
+- L70-80 def rule_warning_lines(rule_id, table)  Warning lines for one rule page; empty for a clean rule or a strict run.

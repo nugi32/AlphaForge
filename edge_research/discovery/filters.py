@@ -334,7 +334,8 @@ def _reason_text(f2: bool, f7: bool, f4: bool, f3: Optional[bool]) -> str:
 
 
 def warn_mode(cfg: Dict[str, Any]) -> bool:
-    return str(cfg.get("filters", {}).get("on_fail", "drop")).strip().lower() == "warn"
+    from edge_research.softfilter import soft_enabled          # soft mode (D-067) implies warn mode for every filter after the search
+    return soft_enabled(cfg) or str(cfg.get("filters", {}).get("on_fail", "drop")).strip().lower() == "warn"
 
 
 def run_filters(cand: pd.DataFrame, fam: pd.DataFrame, aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows: slice
@@ -399,6 +400,9 @@ def run_filters(cand: pd.DataFrame, fam: pd.DataFrame, aset: AtomSet, label_tabl
     if "warn_reasons" not in passed.columns:
         passed["warn_reasons"] = ""
     passed["warn_reasons"] = passed["warn_reasons"].fillna("").astype(str)
+    from edge_research.softfilter import merge_stage6_warnings, soft_enabled as _soft_on
+    if _soft_on(cfg):                                                # soft mode: fold the stage-6 gate warnings into warn / warn_reasons
+        passed = merge_stage6_warnings(passed)
     info["funnel"].update(warn_mode=warn_mode(cfg), n_failed=n_failed,
                           n_kept_failed=int(len(passed) - int(ok4.sum())) if warn_mode(cfg) else 0)
     passed["plateau_score"] = passed["plateau_smooth"]
@@ -415,8 +419,10 @@ def run_filters(cand: pd.DataFrame, fam: pd.DataFrame, aset: AtomSet, label_tabl
         passed["f8_val_mean"] = np.nan
     info["funnel"].update(f8=int(passed["f8_simplified"].sum()))
     # F9 representative rule (spec 11): SIMPLEST first, then the best plateau score (the order the leader clustering follows)
-    passed = passed.sort_values(["n_atoms", "plateau_score", "rank_score", "atom_a", "atom_b", "direction"], ascending=[True, False, False, True, True, True],
-                                kind="stable").reset_index(drop=True)
+    sort_cols, sort_asc = ["n_atoms", "plateau_score", "rank_score", "atom_a", "atom_b", "direction"], [True, False, False, True, True, True]
+    if _soft_on(cfg):                                                # soft mode (D-067): a clean rule represents its cluster before a warned one
+        sort_cols, sort_asc = ["warn"] + sort_cols, [True] + sort_asc
+    passed = passed.sort_values(sort_cols, ascending=sort_asc, kind="stable").reset_index(drop=True)
     passed["fcluster"] = -1
     passed["f_is_representative"] = False
     nxt = 0

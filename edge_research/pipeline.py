@@ -39,6 +39,7 @@ from edge_research.rules import load_rules, save_rules
 from edge_research.validation import holdout as hold_mod
 from edge_research.validation.freeze import freeze_rules
 from edge_research.validation.gates import build_gate_table, gates_md, regime_diag
+from edge_research.softfilter import SOFT_RULES_FILE, WARNED_RULES_FILE, annotate_gate_warnings, backtest_rule_ids, soft_enabled, soft_settings
 
 STAGE_VERSIONS = {"00_data_qa": "1", "01_features": "1", "02_labels": "1", "03_eda": "1", "04_atoms": "1", "05_discovery": "1", "05b_deep": "2",
                   "06_candidates": "2", "07_filters": "3", "08_exits": "2", "09_null": "1", "10_validation": "2", "11_backtest": "2", "12_ea": "1", "13_report": "2"}
@@ -105,6 +106,8 @@ def load_spread_csv(path: str | Path) -> pd.Series:
 
 def _fingerprint(stage: str, data_hash: str, cfg: Dict[str, Any]) -> str:
     parts = [data_hash, STAGE_VERSIONS[stage]] + [config_hash(cfg, s) for s in STAGE_SECTIONS[stage]]
+    from edge_research.softfilter import extra_fingerprint_sections
+    parts += [config_hash(cfg, s) for s in extra_fingerprint_sections(cfg, stage)]       # soft mode (D-067); empty while OFF, so existing fingerprints are unchanged
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
@@ -469,6 +472,18 @@ def run_stages_0_8(csv_path: str | Path, run_dir: str | Path, cfg: Dict[str, Any
     return out
 
 
+def _label_index_only(path: Path) -> pd.DataFrame:
+    """The label table reduced to ONE column (and its index): all the parallel null coordinator needs from it (week length, train rows).
+    Falls back to the full read when the parquet metadata cannot be inspected."""
+    try:
+        import pyarrow.parquet as pq
+        names = pq.ParquetFile(path).schema_arrow.names
+        first = next(n for n in names if not n.startswith("__index_level"))
+        return pd.read_parquet(path, columns=[first])
+    except Exception:
+        return pd.read_parquet(path)
+
+
 def run_stage_9(run_dir: str | Path, cfg: Dict[str, Any], max_replicates_this_call: Optional[int] = None) -> Dict[str, Any]:
     """Stage 9 (M7): null test over the whole search. Replicates are stored one by one and reused when the search itself (data, atoms, labels, discovery, candidates,
     filters) is unchanged, so changing only the null settings (more replicates, another quantile) never recomputes finished replicates. Train rows only."""
@@ -483,9 +498,16 @@ def run_stage_9(run_dir: str | Path, cfg: Dict[str, Any], max_replicates_this_ca
         return {"status": "skipped", "g1_pass": s["g1_pass"], "complete": done["run"]["complete"]}
     base_fp = null_base_fingerprint(manifest["stages"]["07_filters"]["fingerprint"], cfg["seed"])
     aset = load_atoms(run / "04_atoms")
-    labels = pd.read_parquet(run / "02_labels" / "label_table.parquet")
     chosen = pd.read_parquet(run / "08_exits" / "chosen_exits.parquet")
-    feats = pd.read_parquet(run / "01_features" / "feature_table.parquet")       # the deep engines inside the null (if enabled) read feature values
+    from edge_research.utils.hardware import limits_from_cfg
+    limits = limits_from_cfg(cfg)                                                # NOTES D-068: the global hardware budget (None = not configured: serial, as before)
+    use_pool = limits is not None and int(limits.cpu_max_cores) >= 2
+    if use_pool:
+        labels = _label_index_only(run / "02_labels" / "label_table.parquet")    # the coordinator needs only the index; the workers load the values themselves
+        feats = None
+    else:
+        labels = pd.read_parquet(run / "02_labels" / "label_table.parquet")
+        feats = pd.read_parquet(run / "01_features" / "feature_table.parquet")   # the deep engines inside the null (if enabled) read feature values
     out_dir = run / stage
     rows = slice(*aset.train)
     def _null_progress(msg: str, done: int | None = None, expected: int | None = None) -> None:   # live replicate progress on stderr
@@ -494,8 +516,16 @@ def run_stage_9(run_dir: str | Path, cfg: Dict[str, Any], max_replicates_this_ca
             from edge_research.utils import progress as _prog
             _prog.sub(done / expected, f"{msg}")
 
+    executor = None
+    if use_pool:
+        from edge_research.nulltest.worker import make_pool_executor
+        executor = make_pool_executor(run, cfg, base_fp, limits, progress=_null_progress)
     res = run_null(aset, labels, cfg, rows, out_dir, base_fp, max_replicates_this_call=max_replicates_this_call,
-                   feature_table=feats, progress=_null_progress)
+                   feature_table=feats, progress=_null_progress, executor=executor)
+    if res["real"] is None:                                         # parallel mode paused before the real statistic existed: nothing to summarise yet
+        manifest["stages"].pop(stage, None)
+        mpath.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        return {"status": "partial", "g1_pass": False, "complete": False, "n_done": res["n_done"], "n_expected": res["n_expected"]}
     dist = load_distribution(out_dir, base_fp, cfg)
     summ = null_summary(res["real"], dist, cfg)
     flags = rule_flags(chosen, summ) if len(chosen) else chosen
@@ -624,7 +654,8 @@ def run_stage_10(run_dir: str | Path, cfg: Dict[str, Any], spread_csv: Optional[
     if rules:
         table = build_gate_table(rules, chosen, filtered, fam, aset, labels, df, ft, spread, splits.val, cfg, g1_pass)
         # carry the stage 7 / 8 warning flags into the gate table so a user sees WHY a rule is only a warning
-        wcols = [c for c in ("warn", "warn_f2", "warn_f7", "warn_f4", "warn_f3", "warn_reasons") if c in chosen.columns]
+        from edge_research.softfilter import S6_COLS, WARN_FLAG_COLS, soft_enabled
+        wcols = [c for c in (WARN_FLAG_COLS + (S6_COLS if soft_enabled(cfg) else [])) if c in chosen.columns]
         if wcols:
             table = table.merge(chosen[["cand_id"] + wcols], on="cand_id", how="left")
         save_rules(rules, out_dir / "frozen_rules.json")
@@ -640,11 +671,22 @@ def run_stage_10(run_dir: str | Path, cfg: Dict[str, Any], spread_csv: Optional[
             acc_ids = set(table.loc[table["accepted"], "rule_id"])
         fallback = [r for r in rules if r.rule_id in set(table["rule_id"])] if warn_mode(cfg) else []
         save_rules([r for r in rules if r.rule_id in acc_ids], out_dir / "accepted_rules.json")
+        if soft_enabled(cfg):
+            # soft mode (D-067): a rule failing any of G2-G8 is kept, tagged soft_status=warned and still backtested. The strict
+            # accepted / eligible_for_holdout columns above are NOT relaxed, so a warned rule can never open the holdout.
+            table = annotate_gate_warnings(table)
+            bt_ids = backtest_rule_ids(table, bool(soft_settings(cfg)["backtest_warned_rules"]))
+            by_id = {r.rule_id: r for r in rules}
+            save_rules([by_id[i] for i in bt_ids if i in by_id], out_dir / SOFT_RULES_FILE)
+            save_rules([by_id[i] for i in table.loc[table["soft_status"] == "warned", "rule_id"] if i in by_id], out_dir / WARNED_RULES_FILE)
     else:
         table = pd.DataFrame()
         fallback = []
         save_rules([], out_dir / "frozen_rules.json")
         save_rules([], out_dir / "accepted_rules.json")
+        if soft_enabled(cfg):
+            save_rules([], out_dir / SOFT_RULES_FILE)
+            save_rules([], out_dir / WARNED_RULES_FILE)
     manifest = _load_manifest(mpath)
     results = hold_mod.read_results(run)
     table = apply_holdout_verdicts(table, rules, manifest, results) if len(table) else table
@@ -657,6 +699,8 @@ def run_stage_10(run_dir: str | Path, cfg: Dict[str, Any], spread_csv: Optional[
             "g1_pass": g1_pass, "k_tested": len(rules), "val_rows": [splits.val.start, splits.val.stop],
             "warn_mode_fallback": bool(warn_mode(cfg) and len(fallback) and not (int(table["accepted"].sum()) if len(table) else 0)),
             "fallback_rules": [r.rule_id for r in fallback],
+            "soft": ({"enabled": True, "n_warned": int((table["soft_status"] == "warned").sum()), "n_clean": int((table["soft_status"] == "clean").sum())}
+                     if soft_enabled(cfg) and len(table) and "soft_status" in table.columns else ({"enabled": True, "n_warned": 0, "n_clean": 0} if soft_enabled(cfg) else None)),
             "gate_counts": {c: int(table[c].sum()) for c in ("g2_time_stability", "g3_exit_plateau", "g4_lift", "g5_oos", "g6_trades", "g7_cost_stress", "g8_quality")} if len(table) else {}}
     info_path.write_text(json.dumps(info, indent=2, default=float), encoding="utf-8")
     manifest["stages"][stage] = {"fingerprint": fp, "upstream": up, "status": "done", **{k: info[k] for k in ("n_frozen", "n_accepted", "n_eligible", "g1_pass")}}
@@ -734,6 +778,10 @@ def run_stage_11(run_dir: str | Path, cfg: Dict[str, Any], spread_csv: Optional[
             rules_path = run / "10_validation" / "frozen_rules.json"
             acc = load_rules(rules_path)
             rules_source = "frozen-fallback (warn mode: no rule was accepted; backtesting everything frozen)"
+    if soft_enabled(cfg) and (run / "10_validation" / SOFT_RULES_FILE).exists():
+        soft_acc = load_rules(run / "10_validation" / SOFT_RULES_FILE)        # soft mode (D-067): clean accepted rules + warned rules
+        if soft_acc:
+            acc, rules_path, rules_source = soft_acc, run / "10_validation" / SOFT_RULES_FILE, "accepted + warned rules (soft filters)"
     (run / stage).mkdir(parents=True, exist_ok=True)
     summaries: Dict[str, Any] = {}
     if acc:

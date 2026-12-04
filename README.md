@@ -62,6 +62,30 @@ reducing the CPU work:
 * the tree engine no longer builds the (splits x rows) float32 matrix: membership is bit-packed and
   each node reads only its own rows in chunks (`resources.tree_chunk_rows`).
 
+### Global hardware budget (`config/hardware.yaml`)
+
+One file tells the pipeline how much of THIS PC it may use. It is the only file to edit when you move to another machine, and it holds
+the **amount of resources the pipeline may use**, not the specification of the PC:
+
+```yaml
+ram_max_gb: 40        # total RAM of all pipeline processes together
+cpu_max_cores: 10     # physical cores = maximum number of parallel worker processes
+cpu_max_thread: 20    # hardware threads, divided over the parallel workers
+```
+
+`null` = detect the machine (RAM: 75 %, cores / threads: all). The pipeline spends exactly that budget: the null test (stage 9, the long
+part) measures the RAM of one replicate once, then runs as many replicates in parallel as the RAM, the cores and the number of items allow, with
+the threads divided over the workers; if a worker reaches its RAM cap the work is planned again with fewer, bigger workers. A run is resumable
+and pausable as before, and the results are identical to a serial run (`python scripts/compare_null_runs.py output/ref output/par`).
+
+```bash
+python scripts/run_pipeline_queue.py stages --csv data/EURUSD/EURUSD_H1.csv --out output/run1 --through 13 --symbol EURUSD --timeframe H1  --soft-filters --resume
+python scripts/run_mql5_pipeline.py run --csv data/EURUSD/EURUSD_H1.csv --out output/run1 --through 13 --soft-filters
+```
+
+`--null-batches` is automatic (1 job, parallel inside) when the file exists; `--max-ram-gb` still overrides `ram_max_gb` for one run, and
+`ALPHAFORGE_HARDWARE_CONFIG=off` ignores the file for one command. Details: NOTES D-068.
+
 For the "queue" behaviour you asked for, run jobs strictly one at a time, each in its own child
 process, so the RAM of a job is returned to the OS before the next job starts:
 
@@ -180,3 +204,6 @@ Recommended invocation for M1-scale data on a 48 GB machine:
 If a run still stops (memory_guard / MemoryError), resume it: the finished stages and null replicates are on disk
 (see "Pause and resume a long run" above). If the stop happens repeatedly in the same stage at the same size,
 lower `--max-ram-gb` further and split the null test into more batches (`--null-batches 8`).
+
+## Soft filter mode (warn instead of drop)
+Add `--soft-filters` to any launcher (`scripts/run_stages_0_N.py`, `run_mql5_pipeline.py run`, `run_pipeline_queue.py stages`). After the pattern search (stages 6-10) a rule that fails a filter or gate is kept and tagged with a warning (`warn*` columns, `soft_status`, report section 5b) instead of being dropped. The strict `accepted` / holdout columns are never relaxed. Details: `docs/NOTES.md` D-067, config section `softfilters`.

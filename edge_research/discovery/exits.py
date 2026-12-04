@@ -101,6 +101,9 @@ def build_exits(passed: pd.DataFrame, fam: pd.DataFrame, cfg: Dict[str, Any]) ->
     surface, ch = select_exits(fam[fam["cand_id"].isin(ids)], cfg)
     keep = ["cand_id", "atoms", "n_atoms", "rule_key", "rule_expr", "source", "atom_a", "atom_b", "expr_a", "expr_b", "direction", "rank_score", "plateau_score",
             "mono_score", "fcluster", "f_cluster_size", "best_family", "best_t", "best_mean", "f8_simplified", "f8_dropped", "f8_val_mean"]
+    from edge_research.softfilter import S6_COLS, WARN_FLAG_COLS, soft_enabled
+    if soft_enabled(cfg):                                             # soft mode (D-067): carry the stage 6 / 7 warning flags to freeze, gates and reports
+        keep = keep + [c_ for c_ in WARN_FLAG_COLS + S6_COLS if c_ in passed.columns and c_ not in keep]
     chosen = passed[keep].rename(columns={"direction": "direction_c"}).merge(ch.drop(columns=["direction"]), on="cand_id", how="left").rename(columns={"direction_c": "direction"})
     chosen["pass_f3"] = chosen["pass_f3"].fillna(False).astype(bool)
     from edge_research.discovery.filters import warn_mode

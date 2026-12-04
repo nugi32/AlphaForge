@@ -12,11 +12,11 @@ Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the
 - L50-68 def evaluate_demo_gate(engine_trades, statement, min_trades=..., price_tol=..., pnl_rel_tol=...)  Compare ONE rule's demo statement with its engine trades on the same window (co...
 - L71-101 def update_gate_table(run_dir, results)  Write ``10_validation/g11_demo.json`` and put the verdict into the ``g11_demo``...
 
-## `edge_research/validation/freeze.py`  (69 LOC)  Freeze the representatives of Stage 8 into canonical rules (design 14.1 step 1).
+## `edge_research/validation/freeze.py`  (72 LOC)  Freeze the representatives of Stage 8 into canonical rules (design 14.1 step 1).
 
 - L17-19 const META_COLS
 - L22-23 def rule_id_of(cand_id)
-- L26-68 def freeze_rules(chosen, aset, cfg, max_rules=..., null_flags=...)  Frozen rules for the cluster representatives that may be frozen (``is_represent...
+- L26-71 def freeze_rules(chosen, aset, cfg, max_rules=..., null_flags=...)  Frozen rules for the cluster representatives that may be frozen (``is_represent...
 
 ## `edge_research/validation/gates.py`  (246 LOC)  Stage 10 gates G1-G8 on the validation segment (design 14.1, 14.2, 14.5).
 

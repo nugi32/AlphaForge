@@ -5,12 +5,14 @@
 Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the Read tool (offset/limit) instead of the whole file. `const` = module-level UPPER_CASE assignment.
 
 
-## `edge_research/utils/cli.py`  (61 LOC)  Shared CLI helpers: load the config, install the memory guard, expose the RAM flags.
+## `edge_research/utils/cli.py`  (78 LOC)  Shared CLI helpers: load the config, install the memory guard, expose the RAM flags.
 
-- L21-26 def add_memory_args(ap)  Add ``--max-ram-gb`` / ``--min-free-gb`` to a launcher parser.
-- L29-36 def memory_overrides(args)  The ``resources`` overrides implied by the CLI flags (None when neither is give...
-- L39-50 def load_guarded_config(path, args=...)  Load the config (with the CLI memory overrides) and install the matching guard.
-- L53-60 def finish_memory(ok)  Release the heap at process exit so the next queued job starts from a clean sla...
+- L21-27 def add_memory_args(ap)  Add ``--max-ram-gb`` / ``--min-free-gb`` to a launcher parser.
+- L30-37 def memory_overrides(args)  The ``resources`` overrides implied by the CLI flags (None when neither is give...
+- L40-43 def add_soft_args(ap)  Add ``--soft-filters`` (soft filter mode, NOTES D-067) to a launcher parser.
+- L46-53 def cli_overrides(args)  All config overrides implied by the CLI flags: the RAM flags and ``--soft-filte...
+- L56-67 def load_guarded_config(path, args=...)  Load the config (with the CLI memory overrides) and install the matching guard.
+- L70-77 def finish_memory(ok)  Release the heap at process exit so the next queued job starts from a clean sla...
 
 ## `edge_research/utils/jobqueue.py`  (384 LOC)  Sequential, memory-bounded job queue.
 

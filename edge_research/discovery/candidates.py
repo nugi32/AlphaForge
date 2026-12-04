@@ -34,6 +34,7 @@ from edge_research.discovery.episodes import bootstrap_mean_ci, lift_stats, rule
 from edge_research.discovery.trees import week_blocks
 from edge_research.discovery.pairs import DIRECTIONS, family_hold, fold_bounds
 from edge_research.labels.builder import family_list, net_R
+from edge_research.softfilter import best_family_for_failed, prune_failed_rows, soft_enabled, soft_settings, stage6_fields
 
 
 @dataclass
@@ -253,6 +254,10 @@ def build_candidates(surv: pd.DataFrame, aset: AtomSet, label_table: pd.DataFram
     """
     t0 = time.time()
     c = cfg["candidates"]
+    soft_on = soft_enabled(cfg)                                      # soft mode (D-067): a rule failing the stage-6 gates is KEPT with a warning
+    soft_cap = soft_settings(cfg)["max_failed_candidates"] if soft_on else None
+    n_soft_pruned = 0
+    n_soft_failed = 0
     n_folds = int(cfg["discovery"]["n_folds"])
     labels = {d: build_family_labels(label_table, cfg, d, rows) for d in DIRECTIONS}
     n_rows = labels["long"].y.shape[1]
@@ -277,10 +282,13 @@ def build_candidates(surv: pd.DataFrame, aset: AtomSet, label_table: pd.DataFram
         funnel["episodes"] += ev["n_pass_episodes"] >= need
         funnel["t"] += ev["n_pass_t"] >= need
         funnel["lift"] += ev["n_pass"] >= need
+        soft_fail = False
         if ev["n_pass"] < need:
-            continue
+            if not soft_on:
+                continue
+            soft_fail = True
         passing = [x for x in ev["families"] if x["passed"]]
-        best = max(passing, key=lambda x: x["t"])
+        best = max(passing, key=lambda x: x["t"]) if passing else best_family_for_failed(ev["families"])
         rows_c.append({"atoms": ids, "n_atoms": len(ids), "rule_key": rule_key(ids), "source": str(r.source),
                        "atom_a": ids[0], "atom_b": ids[1], "expr_a": aset.atoms[ids[0]].expr(), "expr_b": aset.atoms[ids[1]].expr(),
                        "rule_expr": " AND ".join(aset.atoms[i].expr() for i in ids), "direction": r.direction,
@@ -294,6 +302,15 @@ def build_candidates(surv: pd.DataFrame, aset: AtomSet, label_table: pd.DataFram
                        "best_lift_min": float(best["lift_min"]),
                        "best_pos_folds": int(sum(1 for m, n in zip(best["fold_mean"], best["fold_n"]) if n > 0 and m > 0)),
                        "_families": ev["families"]})
+        if soft_on:
+            rows_c[-1].update(stage6_fields(ev, need))
+        if soft_fail:                                                # warned candidate: no bootstrap CI (cost), kept at most soft_cap of them
+            rows_c[-1]["best_ci_lo"], rows_c[-1]["best_ci_hi"] = float("nan"), float("nan")
+            n_soft_failed += 1
+            if soft_cap is not None and n_soft_failed > 2 * int(soft_cap):          # amortised pruning: the failed rows never exceed 2 x cap in memory
+                n_soft_pruned += prune_failed_rows(rows_c, soft_cap)
+                n_soft_failed = int(soft_cap)
+            continue
         # spec 10.4: a block-bootstrap CI of the mean for the candidate's best family (blocks = the lift time blocks, >= the episode gap)
         fl_b = labels[r.direction]
         y_b = fl_b.y[fl_b.names.index(best["family"])]
@@ -302,6 +319,8 @@ def build_candidates(surv: pd.DataFrame, aset: AtomSet, label_table: pd.DataFram
         blk_w = max(1, int(c["lift_block_mult"]) * int(best["g"]))
         lo, hi = bootstrap_mean_ci(y_b[idx_b], idx_b // blk_w, int(c.get("bootstrap_n", 200)), seed=int(cfg["seed"]))
         rows_c[-1]["best_ci_lo"], rows_c[-1]["best_ci_hi"] = lo, hi
+    if soft_on:
+        n_soft_pruned += prune_failed_rows(rows_c, soft_cap)
     cand = pd.DataFrame(rows_c)
     info: Dict[str, Any] = {"funnel": funnel, "max_t_exact": max_t, "n_train_rows": int(n_rows), "n_folds": n_folds,
                             "n_families": {d: len(labels[d].names) for d in DIRECTIONS},
@@ -336,6 +355,9 @@ def build_candidates(surv: pd.DataFrame, aset: AtomSet, label_table: pd.DataFram
             fam_rows.append(row)
     cand = cand.drop(columns=["_families"])
     fam = pd.DataFrame(fam_rows)
+    if soft_on:
+        info["soft"] = {"enabled": True, "n_warned_kept": int(cand["warn_s6"].eq(True).sum()) if "warn_s6" in cand.columns else 0,
+                        "n_pruned_by_cap": int(n_soft_pruned), "cap": soft_cap}
     info.update(n_candidates=int(len(cand)), n_clusters=int(cand["cluster"].nunique()), n_both_directions=int(cand[cand["both_directions"]]["cand_id"].count()),
                 by_direction={d: int((cand["direction"] == d).sum()) for d in DIRECTIONS},
                 clusters_by_direction={d: int(cand.loc[cand["direction"] == d, "cluster"].nunique()) for d in DIRECTIONS},

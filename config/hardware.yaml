@@ -1,0 +1,22 @@
+# GLOBAL HARDWARE BUDGET (NOTES D-068) - the ONLY file you edit when you move the pipeline to another PC.
+#
+# These are NOT the specs of the machine. They are the AMOUNT OF RESOURCES THE PIPELINE IS ALLOWED TO USE.
+# The pipeline spends exactly this budget: it decides how many jobs wait in the queue, how many run in
+# parallel and how many threads each one gets.
+#
+#   ram_max_gb:      total RAM (GB) that ALL pipeline processes together may use.
+#   cpu_max_cores:   physical cores the pipeline may use  = the maximum number of parallel worker processes.
+#   cpu_max_thread:  hardware threads the pipeline may use (>= cpu_max_cores; with SMT / Hyper-Threading
+#                    this is usually 2 x cores). Split between the parallel workers.
+#
+# Example: a 48 GB PC with a 12-core / 24-thread CPU, leaving 8 GB and 2 cores to Windows and your browser:
+#   ram_max_gb: 40
+#   cpu_max_cores: 10
+#   cpu_max_thread: 20
+#
+# `null` = auto-detect this machine (ram_max_gb: 75 % of the physical RAM; cores / threads: all of them).
+# Auto is a safe first start, but it takes the whole CPU: set real numbers once you know what you can spare.
+# Any other key in this file is an error (typo protection).
+ram_max_gb: 40
+cpu_max_cores: 10
+cpu_max_thread: 20

@@ -51,6 +51,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))        # run from a checkout without `pip install -e .`
 
+from edge_research.utils.hardware import bootstrap_threads          # stdlib + yaml only; BEFORE numpy: cpu_max_thread of config/hardware.yaml -> every child inherits it (NOTES D-068)
+bootstrap_threads()
+
 from edge_research.utils.jobqueue import Job, load_jobs, null_batch_jobs, run_pipeline_batch, run_sequential
 
 
@@ -62,7 +65,9 @@ def main() -> int:
     s.add_argument("--csv", required=True)
     s.add_argument("--out", required=True)
     s.add_argument("--through", type=int, default=13, help="last stage: 9, 10, 11 or 13")
-    s.add_argument("--null-batches", type=int, default=4, help="number of sequential null batches (>=1)")
+    s.add_argument("--null-batches", type=int, default=None,
+                   help="number of sequential null batches (>=1). Default (auto): with config/hardware.yaml ONE job whose null stage runs as many parallel workers as the "
+                        "RAM / core / thread budget allows (NOTES D-068); without a hardware file 4 sequential batches as before")
     s.add_argument("--config", default=None)
     s.add_argument("--symbol", default="SYMBOL")
     s.add_argument("--timeframe", default=None, help="e.g. M1; merges config/MT5_TESTER/<SYMBOL>/<TF>.yaml (costs / engine / backtest of that pair+TF); default: data.timeframe from the config")
@@ -70,6 +75,7 @@ def main() -> int:
     s.add_argument("--max-ram-gb", type=float, default=None, help="per-process cap; default: resources.max_ram_fraction of the RAM")
     s.add_argument("--min-free-gb", type=float, default=None, help="stop a job when system-available memory drops below this")
     s.add_argument("--continue-on-error", action="store_true", help="keep going after a failed job (default: stop)")
+    s.add_argument("--soft-filters", action="store_true", help="soft filter mode (D-067): after the pattern search a rule failing a filter / gate is kept with a warning instead of dropped")
     s.add_argument("--resume", action="store_true", help="continue a paused run in --out: batches recorded ok in <out>/queue_state.json are skipped, the pause sentinel is removed")
     s.add_argument("--pause-file", default=None, help="custom pause sentinel (default: <out>/PAUSE); create it while the queue is active to stop before the next batch / at the next replicate")
 
@@ -136,13 +142,25 @@ def main() -> int:
         overrides["resources"]["max_ram_gb"] = float(args.max_ram_gb)
     if args.min_free_gb is not None:
         overrides["resources"]["min_free_gb"] = float(args.min_free_gb)
-    overrides = overrides if overrides["resources"] else None
+    if getattr(args, "soft_filters", False):
+        from edge_research.softfilter import soft_overrides
+        overrides.update(soft_overrides())
+    from edge_research.utils.hardware import hardware_overrides, limits_from_cfg, merge_overrides
+    hw = hardware_overrides(ram_max_gb=args.max_ram_gb)                  # config/hardware.yaml: RAM cap + resolved limits for the parallel null stage of every child
+    overrides = merge_overrides(hw, overrides) if hw else overrides
+    overrides = overrides if (overrides["resources"] or getattr(args, "soft_filters", False) or hw) else None
+    if hw:
+        print(f"[hardware] budget: {limits_from_cfg(hw).describe()}", file=sys.stderr, flush=True)
+    if args.null_batches is None:
+        args.null_batches = 1 if hw else 4
+        print(f"[queue] --null-batches auto = {args.null_batches}" + (" (the null stage runs parallel workers inside the hardware budget)" if hw else " (no config/hardware.yaml)"), file=sys.stderr, flush=True)
     if args.null_batches <= 1:
         # A single batch is just the normal run; the guard is still installed by the child.
         job = Job(target="edge_research.utils.jobqueue.run_pipeline_batch", name="pipeline",
                   kwargs={"csv_path": args.csv, "run_dir": args.out, "through": args.through, "batches": 1,
                           "batch_index": 0, "config": args.config, "symbol": args.symbol,
-                          "spread_csv": args.spread_csv, "overrides": overrides})
+                          "spread_csv": args.spread_csv, "overrides": overrides,
+                          "timeframe": args.timeframe})                 # same kwargs as null_batch_jobs: without it --timeframe was dropped for a single batch
         jobs = [job]
     else:
         jobs = null_batch_jobs(args.csv, args.out, through=args.through, batches=args.null_batches,

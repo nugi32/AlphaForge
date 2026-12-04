@@ -55,6 +55,10 @@ def validate_config(cfg: Dict[str, Any]) -> None:
     on_fail = str(cfg.get("filters", {}).get("on_fail", "drop")).strip().lower()
     if on_fail not in ("drop", "warn"):
         raise ValueError(f"filters.on_fail must be 'drop' (failing candidates are removed) or 'warn' (they continue with a warning), got {on_fail!r}")
+    from edge_research.utils.hardware import validate_hardware_section
+    validate_hardware_section(cfg)             # hardware: (resolved global budget from config/hardware.yaml, NOTES D-068); absent unless a launcher merged it in
+    from edge_research.softfilter import validate_soft_section
+    validate_soft_section(cfg)                 # softfilters: (unknown keys, types); soft mode is OFF unless the launcher flag --soft-filters sets it
     fidelity = cfg.get("engine", {}).get("fidelity", "open_prices_only")
     if fidelity != "open_prices_only":
         raise ValueError(f"engine.fidelity must be 'open_prices_only' (the pipeline and the parity contract are built on it), got {fidelity!r}")

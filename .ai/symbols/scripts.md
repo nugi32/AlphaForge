@@ -60,14 +60,14 @@ Format: `L<start>-<end> kind name(args)  summary`. Read the exact range with the
 
 - L19-41 def main()
 
-## `scripts/run_mql5_pipeline.py`  (132 LOC)  Run the pipeline on ONE CSV written by mql5/dataExporter.mq5 (no separate spread file). Examples:
+## `scripts/run_mql5_pipeline.py`  (137 LOC)  Run the pipeline on ONE CSV written by mql5/dataExporter.mq5 (no separate spread file). Examples:
 
 - L32-38 def _common(p)
-- L41-127 def main()
+- L41-132 def main()
 
-## `scripts/run_pipeline_queue.py`  (178 LOC)  Run the pipeline as a SEQUENTIAL, memory-bounded job queue (recommended for machines with limited R...
+## `scripts/run_pipeline_queue.py`  (182 LOC)  Run the pipeline as a SEQUENTIAL, memory-bounded job queue (recommended for machines with limited R...
 
-- L57-169 def main()
+- L57-173 def main()
 
 ## `scripts/run_stages_0_10.py`  (35 LOC)  Run stages 0-10 (everything up to the frozen-rule validation on the validation segment; the holdout...
 

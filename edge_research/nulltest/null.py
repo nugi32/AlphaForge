@@ -70,6 +70,8 @@ def deep_rules_for_search(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[st
 
 def search_statistic(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows: slice, feature_table: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
     """The search procedure, once. Identical for real data and for every null replicate."""
+    from edge_research.softfilter import strict_cfg
+    cfg = strict_cfg(cfg)                    # soft mode (D-067) keeps warned candidates for the report only; it must not inflate the null search (real and replicates alike)
     surv, _ = coarse_screen(aset, label_table, cfg, rows)
     deep, dscope = deep_rules_for_search(aset, label_table, cfg, rows, surv, feature_table)
     rules = normalise_rules(surv, aset, "pairs")
@@ -145,33 +147,96 @@ def null_base_fingerprint(upstream_fp: str, seed: Any) -> str:
     return hashlib.sha256(f"{upstream_fp}|{seed}|{SEARCH_VERSION}".encode()).hexdigest()[:16]
 
 
+def null_plan(cfg: Dict[str, Any], index: pd.Index, rows: slice, base_fp: str) -> Tuple[List[Dict[str, Any]], int, int]:
+    """The complete, ordered replicate plan: ``[{variant, rep, offset, fingerprint}, ...]`` plus (week_bars, embargo).
+    Deterministic from the config, the seed and the train index, so the serial loop, the parallel workers and a resumed run all see the same offsets."""
+    n_cfg = cfg["nulltest"]
+    n_tr = rows.stop - rows.start
+    embargo = max_hold_bars(cfg)
+    week = estimate_week_bars(index[rows]) if str(n_cfg["week_bars"]) == "auto" else int(n_cfg["week_bars"])
+    R = int(n_cfg["replicates"])
+    plan: List[Dict[str, Any]] = []
+    for vi, variant in enumerate(n_cfg["variants"]):
+        rng = np.random.default_rng(int(cfg["seed"]) + 1000 * (vi + 1))
+        offs = rotation_offsets(n_tr, embargo, R, rng, step=week if variant == "calendar" else None)
+        for rep, off in enumerate(offs):
+            plan.append({"variant": variant, "rep": int(rep), "offset": int(off), "fingerprint": replicate_fingerprint(base_fp, variant, rep, int(off))})
+    return plan, week, embargo
+
+
+def replicate_path(rep_dir: str | Path, variant: str, rep: int) -> Path:
+    return Path(rep_dir) / f"{variant}_{rep:04d}.json"
+
+
+def compute_replicate_record(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows: slice, feature_table: Optional[pd.DataFrame],
+                             variant: str, rep: int, off: int, fp: str) -> Dict[str, Any]:
+    """ONE null replicate: rotate the labels, run the identical search, return the stored record. Shared by the serial loop and the parallel
+    workers (NOTES D-068), so the number of workers can never change a result."""
+    t0 = time.time()
+    # float32 labels halve the copy made by rotate_labels; the statistics upcast to float64 where precision matters (mean / SE / t).
+    lab_r = rotate_labels(label_table, rows, int(off))
+    rec = search_statistic(aset, lab_r, cfg, rows, feature_table)
+    del lab_r
+    rec.update(variant=variant, rep=int(rep), offset=int(off), fingerprint=fp, seconds=round(time.time() - t0, 2))
+    return rec
+
+
+def compute_real_record(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows: slice, feature_table: Optional[pd.DataFrame], base_fp: str) -> Dict[str, Any]:
+    """The statistic of the real (unrotated) labels, stored as ``real.json`` with the base fingerprint."""
+    return {**search_statistic(aset, label_table, cfg, rows, feature_table), "fingerprint": base_fp}
+
+
+def _record_fresh(f: Path, fp: str) -> bool:
+    """True when ``f`` holds a complete record with this fingerprint (an unreadable file counts as missing: workers write atomically, but a crash can leave debris)."""
+    if not f.exists():
+        return False
+    try:
+        return json.loads(f.read_text(encoding="utf-8")).get("fingerprint") == fp
+    except ValueError:
+        return False
+
+
+def _load_real(real_path: Path, base_fp: str) -> Optional[Dict[str, Any]]:
+    if not real_path.exists():
+        return None
+    try:
+        j = json.loads(real_path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+    return j if j.get("fingerprint") == base_fp else None
+
+
+Executor = Callable[[List[Dict[str, Any]], Dict[str, Any]], Dict[str, Any]]
+
+
 def run_null(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows: slice, out_dir: str | Path, base_fp: str,
              max_replicates_this_call: Optional[int] = None, progress: Optional[Callable[[str], None]] = None,
-             feature_table: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
+             feature_table: Optional[pd.DataFrame] = None, executor: Optional[Executor] = None) -> Dict[str, Any]:
     """Real statistic + all replicates of all variants. Resumable: finished replicate files with a matching fingerprint are reused.
     A pause sentinel (``resources.pause_file`` or ``<run>/PAUSE``) stops the loop BETWEEN replicates: everything computed stays on disk and the stage stays incomplete.
 
     ``feature_table`` is only needed when the deep stage runs inside the null (``deep.*.include_in_null``); without it the tree engine is
     skipped inside the statistic and the scope note says so.
+
+    ``executor`` (NOTES D-068) replaces the serial loop: it receives the PENDING work items (the real statistic first when it is missing, then
+    the replicates in plan order) and computes them elsewhere (parallel worker processes, see ``nulltest.worker``). Results are identical to the
+    serial loop because both call :func:`compute_real_record` / :func:`compute_replicate_record`. In that mode ``aset`` and ``feature_table`` are
+    not used by this process and ``label_table`` only needs its index.
     """
     n_cfg = cfg["nulltest"]
     out = Path(out_dir)
     rep_dir = out / "replicates"
     rep_dir.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
+    if executor is not None:
+        return _run_null_with_executor(cfg, label_table, rows, out, base_fp, max_replicates_this_call, progress, executor, t_start)
     budget = n_cfg.get("max_seconds")
     real_path = rep_dir / "real.json"
-    real = None
-    if real_path.exists():
-        j = json.loads(real_path.read_text(encoding="utf-8"))
-        if j.get("fingerprint") == base_fp:
-            real = j
+    real = _load_real(real_path, base_fp)
     if real is None:
-        real = {**search_statistic(aset, label_table, cfg, rows, feature_table), "fingerprint": base_fp}
+        real = compute_real_record(aset, label_table, cfg, rows, feature_table, base_fp)
         real_path.write_text(json.dumps(real), encoding="utf-8")
-    n_tr = rows.stop - rows.start
-    embargo = max_hold_bars(cfg)
-    week = estimate_week_bars(label_table.index[rows]) if str(n_cfg["week_bars"]) == "auto" else int(n_cfg["week_bars"])
+    plan, week, embargo = null_plan(cfg, label_table.index, rows, base_fp)
     R = int(n_cfg["replicates"])
     n_expected = R * len(n_cfg["variants"])
     if progress:
@@ -179,44 +244,61 @@ def run_null(aset: AtomSet, label_table: pd.DataFrame, cfg: Dict[str, Any], rows
     done = computed = 0
     complete = True
     paused = False
-    for vi, variant in enumerate(n_cfg["variants"]):
-        if paused:
-            break
-        rng = np.random.default_rng(int(cfg["seed"]) + 1000 * (vi + 1))
-        offs = rotation_offsets(n_tr, embargo, R, rng, step=week if variant == "calendar" else None)
-        for rep, off in enumerate(offs):
-            f = rep_dir / f"{variant}_{rep:04d}.json"
-            fp = replicate_fingerprint(base_fp, variant, rep, int(off))
-            if f.exists():
-                j = json.loads(f.read_text(encoding="utf-8"))
-                if j.get("fingerprint") == fp:
-                    done += 1
-                    continue
-            if pause_requested(Path(out_dir).parent, cfg):                     # sentinel created while the run is active: stop BETWEEN replicates, everything computed stays on disk
-                paused = True
-                complete = False
-                break
-            if (max_replicates_this_call is not None and computed >= max_replicates_this_call) or (budget is not None and time.time() - t_start > float(budget)):
-                complete = False
-                continue
-            check_memory("null replicate")
-            t0 = time.time()
-            # float32 labels halve the copy made by rotate_labels; the statistics
-            # upcast to float64 where precision matters (mean / SE / t).
-            lab_r = rotate_labels(label_table, rows, int(off))
-            rec = search_statistic(aset, lab_r, cfg, rows, feature_table)
-            del lab_r
-            rec.update(variant=variant, rep=rep, offset=int(off), fingerprint=fp, seconds=round(time.time() - t0, 2))
-            f.write_text(json.dumps(rec), encoding="utf-8")
-            computed += 1
+    for it in plan:
+        variant, rep, off, fp = it["variant"], it["rep"], it["offset"], it["fingerprint"]
+        f = replicate_path(rep_dir, variant, rep)
+        if _record_fresh(f, fp):
             done += 1
-            if progress:
-                msg = f"{variant} {rep + 1}/{R} (total {done}/{n_expected}) S={rec['S']:.2f} S_cont={rec['S_cont']:.2f}"
-                try:
-                    progress(msg, done, n_expected)                        # richer callbacks get the raw counters
-                except TypeError:
-                    progress(msg)                                          # plain ``Callable[[str], None]`` still works
+            continue
+        if pause_requested(Path(out_dir).parent, cfg):                     # sentinel created while the run is active: stop BETWEEN replicates, everything computed stays on disk
+            paused = True
+            complete = False
+            break
+        if (max_replicates_this_call is not None and computed >= max_replicates_this_call) or (budget is not None and time.time() - t_start > float(budget)):
+            complete = False
+            continue
+        check_memory("null replicate")
+        rec = compute_replicate_record(aset, label_table, cfg, rows, feature_table, variant, rep, off, fp)
+        f.write_text(json.dumps(rec), encoding="utf-8")
+        computed += 1
+        done += 1
+        if progress:
+            msg = f"{variant} {rep + 1}/{R} (total {done}/{n_expected}) S={rec['S']:.2f} S_cont={rec['S_cont']:.2f}"
+            try:
+                progress(msg, done, n_expected)                            # richer callbacks get the raw counters
+            except TypeError:
+                progress(msg)                                              # plain ``Callable[[str], None]`` still works
     return {"real": real, "week_bars": week, "embargo": embargo, "n_done": done, "n_computed": computed, "complete": complete,
+            "paused": paused, "n_expected": n_expected}
+
+
+def _run_null_with_executor(cfg: Dict[str, Any], label_table: pd.DataFrame, rows: slice, out: Path, base_fp: str, max_replicates_this_call: Optional[int],
+                            progress: Optional[Callable[[str], None]], executor: Executor, t_start: float) -> Dict[str, Any]:
+    """The ``executor`` branch of :func:`run_null`: build the pending work list, hand it over, then recount from the files on disk."""
+    n_cfg = cfg["nulltest"]
+    rep_dir = out / "replicates"
+    real_path = rep_dir / "real.json"
+    budget = n_cfg.get("max_seconds")
+    plan, week, embargo = null_plan(cfg, label_table.index, rows, base_fp)
+    R = int(n_cfg["replicates"])
+    n_expected = R * len(n_cfg["variants"])
+    pending = [it for it in plan if not _record_fresh(replicate_path(rep_dir, it["variant"], it["rep"]), it["fingerprint"])]
+    done_before = n_expected - len(pending)
+    reps = pending if max_replicates_this_call is None else pending[:max(0, int(max_replicates_this_call))]
+    work: List[Dict[str, Any]] = []
+    if _load_real(real_path, base_fp) is None:
+        work.append({"key": "real", "kind": "real", "path": str(real_path), "fingerprint": base_fp})
+    for it in reps:
+        work.append({"key": f"{it['variant']}_{it['rep']:04d}", "kind": "rep", "path": str(replicate_path(rep_dir, it["variant"], it["rep"])), **it})
+    if progress:
+        progress(f"starting: {R} replicates x {len(n_cfg['variants'])} variant(s) = {n_expected}; {done_before} finished and reused, {len(work)} work item(s) queued")
+    paused = bool(pause_requested(out.parent, cfg))
+    if work and not paused:
+        res = executor(work, {"expected": n_expected, "done_before": done_before, "deadline": (t_start + float(budget)) if budget is not None else None})
+        paused = bool(res.get("paused"))
+    done = sum(1 for it in plan if _record_fresh(replicate_path(rep_dir, it["variant"], it["rep"]), it["fingerprint"]))
+    real = _load_real(real_path, base_fp)
+    return {"real": real, "week_bars": week, "embargo": embargo, "n_done": done, "n_computed": done - done_before, "complete": bool(done == n_expected and real is not None),
             "paused": paused, "n_expected": n_expected}
 
 

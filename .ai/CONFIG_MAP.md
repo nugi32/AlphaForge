@@ -19,7 +19,8 @@ Matches `["section"]`, `.get("section"` and `"section"` in dict literals; scalar
 - `atoms`: `edge_research/atoms/atoms.py`, `edge_research/codegen/stage.py`, `edge_research/discovery/candidates.py`, `edge_research/discovery/deep.py`, `edge_research/discovery/filters.py`, `edge_research/discovery/trees.py`, `edge_research/reporting/run_summary.py`, `edge_research/rules.py`, `edge_research/validation/freeze.py`, `edge_research/validation/holdout.py`, `scripts/dev_mutate_m11.py`
 - `discovery`: `edge_research/discovery/candidates.py`, `edge_research/discovery/deep.py`, `edge_research/discovery/filters.py`, `edge_research/discovery/pairs.py`, `edge_research/discovery/report.py`
 - `candidates`: `edge_research/discovery/candidates.py`, `edge_research/discovery/exits.py`, `edge_research/discovery/filters.py`, `edge_research/discovery/report.py`, `edge_research/nulltest/null.py`, `edge_research/validation/gates.py`
-- `filters`: `edge_research/config.py`, `edge_research/discovery/filters.py`, `edge_research/discovery/report.py`
+- `filters`: `edge_research/config.py`, `edge_research/discovery/filters.py`, `edge_research/discovery/report.py`, `edge_research/softfilter.py`
+- `softfilters`: - (not found by pattern)
 - `exits`: `edge_research/discovery/exits.py`, `edge_research/discovery/report.py`
 - `nulltest`: `edge_research/nulltest/null.py`, `edge_research/utils/jobqueue.py`
 - `validation`: `edge_research/pipeline.py`, `edge_research/validation/gates.py`, `edge_research/validation/holdout.py`, `edge_research/validation/walkforward.py`, `scripts/dev_mutate_m8.py`

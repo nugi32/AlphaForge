@@ -191,6 +191,12 @@ filters:
   plateau_min_obs: 30          # a neighbour with fewer observations counts as "no result" (not positive)
   mono_min_points: 4           # F6 soft score: needs this many thresholds of the feature
 
+softfilters:                   # Soft filter mode (D-067). OFF by default; switch it on per run with the launcher flag --soft-filters (no config edit needed)
+  enabled: false               # true = after the pattern search a rule that fails a filter / gate is KEPT and tagged with a warning instead of dropped
+                               #        (stage 6 gates F1/F5, stage 7 F2/F4/F7, stage 8 F3, stage 10 gates G2-G8). The strict accepted / holdout columns are never relaxed.
+  max_failed_candidates: 2000  # compute cap for the warned stage-6 candidates (best first); null = no cap. The number removed by the cap is reported
+  backtest_warned_rules: true  # stage 11 also backtests the warned rules (clean accepted rules first); false = only the clean ones
+
 exits:                         # Stage 8 (M6): exit selection on the smoothed surface (spec 12) and F3 (exit neighbourhood)
   min_improvement_R: 0.05      # a barrier exit is chosen over the best time stop only if its smoothed mean R is better by this much
   f3_min_positive: 3           # F3: the chosen exit and its grid neighbours (up to 5 cells) with a positive mean R and enough episodes

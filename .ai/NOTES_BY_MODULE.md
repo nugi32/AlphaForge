@@ -16,7 +16,7 @@ Before editing a module, grep these ids in `.ai/NOTES_INDEX.md` and read the mat
 - `discovery/candidates.py`: D-028, D-030
 - `discovery/deep.py`: D-051
 - `discovery/episodes.py`: D-025, D-026, D-051
-- `discovery/exits.py`: D-033
+- `discovery/exits.py`: D-033, G-021
 - `discovery/filters.py`: D-031
 - `discovery/pairs.py`: D-024, D-026, D-051
 - `discovery/trees.py`: D-051
@@ -39,6 +39,7 @@ Before editing a module, grep these ids in `.ai/NOTES_INDEX.md` and read the mat
 - `pipeline.py`: D-010, D-026, D-030, D-031, D-033, D-034, D-042, D-045, D-050, D-051, D-053, D-056, D-062, G-015, Q-005
 - `reporting/`: D-053
 - `reporting/run_summary.py`: D-053
+- `softfilter.py`: D-067
 - `utils/memory.py`: D-002
 - `utils/run_dir.py`: D-002
 - `validation/`: D-042, D-043, D-044, D-053, D-056

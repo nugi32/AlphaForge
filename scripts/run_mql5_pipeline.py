@@ -24,6 +24,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))        # run from a checkout without `pip install -e .`
 
+from edge_research.utils.hardware import bootstrap_threads                 # stdlib + yaml only; must run BEFORE numpy is imported (NOTES D-068)
+bootstrap_threads()                                                        # cpu_max_thread of config/hardware.yaml -> BLAS / OpenMP threads of this process and its children
+
 from edge_research.mql5_loader.coverage import UnprocessedColumnsError
 from edge_research.mql5_loader.runner import audit_file, run_pipeline
 from edge_research.mql5_loader.sample import write_exporter_csv
@@ -55,6 +58,7 @@ def main() -> int:
     r.add_argument("--max-replicates", type=int, default=None, help="stage 9+: bound the null replicates (slow machines)")
     r.add_argument("--resume", action="store_true", help="continue a paused/interrupted run in --out: finished stages and null replicates are skipped (fingerprints), the pause sentinel is removed")
     r.add_argument("--pause-file", default=None, help="custom pause sentinel path (default: <out>/PAUSE); create it while the run is active to stop at the next checkpoint")
+    r.add_argument("--soft-filters", action="store_true", help="soft filter mode (D-067): after the pattern search a rule failing a filter / gate is kept with a warning instead of dropped")
     _common(r)
     pp = sub.add_parser("pause", help="request a pause of the active run in --out (creates the sentinel file)")
     pp.add_argument("--out", required=True)
@@ -99,8 +103,19 @@ def main() -> int:
             return 2
         clear_pause(run_dir)
         print("[resume] " + progress_line(run_progress(run_dir)), file=sys.stderr)
+    if args.cmd == "run":
+        from edge_research.utils.hardware import hardware_overrides, limits_from_cfg, merge_overrides
+        hw = hardware_overrides()                                          # NOTES D-068: ram_max_gb / cpu_max_cores / cpu_max_thread -> RAM cap + parallel null workers
+        if hw:
+            kw["overrides"] = merge_overrides(hw)
+            print(f"[hardware] budget: {limits_from_cfg(hw).describe()}", file=sys.stderr, flush=True)
     if getattr(args, "pause_file", None):
-        kw["overrides"] = {"resources": {"pause_file": args.pause_file}}
+        from edge_research.config import _deep_merge as _dm
+        kw["overrides"] = _dm(kw.get("overrides") or {}, {"resources": {"pause_file": args.pause_file}})
+    if getattr(args, "soft_filters", False):
+        from edge_research.config import _deep_merge
+        from edge_research.softfilter import soft_overrides
+        kw["overrides"] = _deep_merge(kw.get("overrides") or {}, soft_overrides())
     try:
         if args.cmd == "audit":
             res = audit_file(args.csv, **kw)
